@@ -18,6 +18,7 @@
   for (var i = OPEN; i < CLOSE; i++) HOURS.push(i);
 
   var STORE_KEY = 'saveroom.requests.v1';
+  var OPEN_DATE = /^\d{4}-\d{2}-\d{2}$/.test(String(CFG.openDate || '')) ? String(CFG.openDate) : '';
   var state = { booked: [], closedDates: [], loaded: false, date: null, start: null, hours: 1, requests: [], failed: false };
 
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -44,6 +45,8 @@
     d.setDate(d.getDate() + n);
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
+  function notOpenYet(date) { return !!OPEN_DATE && String(date) < OPEN_DATE; }
+  function firstDay() { var t = nowZoned().date; return notOpenYet(t) ? OPEN_DATE : t; }
   function prettyDate(iso, long) {
     return new Date(iso + 'T12:00:00').toLocaleDateString('en-IN',
       long ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' });
@@ -82,12 +85,13 @@
   }
   function startAllowed(date, start) {
     var now = nowZoned();
+    if (notOpenYet(date)) return false;
     if (date < now.date) return false;
     if (date === now.date && start * 60 < now.minutes + (CFG.leadMinutes || 0)) return false;
     return true;
   }
   function openHoursOn(date) {
-    if (isClosed(date)) return 0;
+    if (isClosed(date) || notOpenYet(date)) return 0;
     var occ = occupiedMap(date), free = 0, now = nowZoned();
     HOURS.forEach(function (h) {
       if (occ[h]) return;
@@ -151,7 +155,8 @@
     var wrap = $('#dayChips');
     if (!wrap) return;
     wrap.innerHTML = '';
-    var today = nowZoned().date;
+    var today = firstDay();
+    var opensToday = notOpenYet(nowZoned().date);
     for (var n = 0; n < (CFG.advanceDays || 7); n++) {
       var iso = addDays(today, n);
       var closed = isClosed(iso);
@@ -160,7 +165,7 @@
       b.type = 'button';
       b.setAttribute('aria-pressed', String(iso === state.date));
       if (closed || free === 0) b.disabled = true;
-      b.innerHTML = '<span class="day-top">' + (n === 0 ? 'TODAY' : shortDay(iso)) + '</span>' +
+      b.innerHTML = '<span class="day-top">' + (n === 0 ? (opensToday ? 'OPENS' : 'TODAY') : shortDay(iso)) + '</span>' +
         '<span class="day-num">' + dayNum(iso) + '</span>' +
         '<span class="day-sub">' + (closed ? 'closed' : (free === 0 ? 'full' : free + 'h open')) + '</span>';
       b.addEventListener('click', function (iso) {
@@ -266,7 +271,7 @@
   }
 
   function renderHero() {
-    var today = nowZoned().date;
+    var today = firstDay();
     var day = today;
     var label = prettyDate(today, false).toUpperCase();
     var open = openHoursOn(today);
@@ -281,6 +286,13 @@
       }
     }
     var set = function (sel, txt) { var n = $(sel); if (n) n.textContent = txt; };
+    if (notOpenYet(nowZoned().date)) {
+      set('#todayLabel', 'OPENS ' + label);
+      set('#heroOpen', 'Taking bookings');
+      set('#heroNext', 'First slot 00:00 on ' + prettyDate(today, false));
+      renderTrack($('#heroTrack'), day);
+      return;
+    }
     set('#todayLabel', label);
     set('#heroOpen', open === 0 ? 'Full today' : open + (open === 1 ? ' hour open' : ' hours open'));
     set('#heroNext', next == null ? 'Nothing free' : 'Next slot ' + hh(next));
@@ -288,7 +300,7 @@
   }
 
   function renderBoard() {
-    var today = nowZoned().date;
+    var today = firstDay();
     var list = $('#boardList');
     if (!list) return;
     renderTrack($('#boardTrack'), today);
@@ -296,7 +308,9 @@
     var rows = state.booked.filter(function (b) { return b.date === today; })
       .sort(function (a, b) { return a.startHour - b.startHour; });
     if (!rows.length) {
-      list.appendChild(el('p', 'board-empty', isClosed(today) ? 'The room is closed today.' : 'Nothing booked today. The whole day is open.'));
+      list.appendChild(el('p', 'board-empty', notOpenYet(nowZoned().date)
+        ? 'The room opens on ' + prettyDate(today, true) + '. Nothing is booked yet, so every hour is free.'
+        : (isClosed(today) ? 'The room is closed today.' : 'Nothing booked today. The whole day is open.')));
     } else {
       rows.forEach(function (b) {
         var row = el('div', 'board-row');
@@ -526,7 +540,7 @@
 
   function boot() {
     state.requests = loadRequests();
-    state.date = nowZoned().date;
+    state.date = firstDay();
     loadAvailability().then(function (data) {
       state.booked = data.booked;
       state.closedDates = data.closedDates;
@@ -534,7 +548,7 @@
       state.failed = !!data.failed;
       if (isClosed(state.date) || openHoursOn(state.date) === 0) {
         for (var n = 1; n < (CFG.advanceDays || 7); n++) {
-          var iso = addDays(nowZoned().date, n);
+          var iso = addDays(firstDay(), n);
           if (!isClosed(iso) && openHoursOn(iso) > 0) { state.date = iso; break; }
         }
       }
