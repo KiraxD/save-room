@@ -55,7 +55,8 @@ a { color: inherit; }
 .site-head { border-bottom: var(--line); background: var(--paper); position: sticky; top: 0; z-index: 60; }
 .site-head .wrap { display: flex; align-items: center; gap: 20px; min-height: 74px; padding-block: 10px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.brand svg { width: 34px; height: 34px; }
+.brand svg, .brand img { width: 34px; height: 34px; }
+.brand img { object-fit: contain; }
 .brand-name { font-family: var(--display); font-size: 21px; letter-spacing: -0.01em; line-height: 1; text-transform: uppercase; }
 .brand-name em { font-style: normal; color: var(--ketchup); }
 .nav { display: flex; gap: 22px; margin-left: auto; }
@@ -295,7 +296,8 @@ details p { margin: 10px 0 2px; font-size: 14.5px; max-width: 58ch; color: #3b35
 .site-foot { border-top: var(--line); padding: 34px 0; background: var(--ink); color: var(--paper); }
 .foot-grid { display: flex; flex-wrap: wrap; gap: 22px; justify-content: space-between; align-items: flex-end; }
 .foot-brand { display: flex; align-items: center; gap: 12px; }
-.foot-brand svg { width: 30px; height: 30px; }
+.foot-brand svg, .foot-brand img { width: 32px; height: 32px; }
+.foot-brand img { object-fit: contain; }
 .foot-name { font-family: var(--display); font-size: 20px; text-transform: uppercase; }
 .foot-name em { font-style: normal; color: var(--mustard); }
 .foot-meta { font-family: var(--text); font-weight: 600; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; line-height: 1.9; color: rgba(245, 239, 225, 0.72); }
