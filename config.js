@@ -8,11 +8,12 @@ window.SAVE_ROOM_CONFIG = {
   timezone: 'Asia/Kolkata',
 
   pricePerHour: 200,
+  openDate: '2026-12-18', // the room opens on this date; no booking can start before it
   openHour: 0,         // first bookable hour, 24h clock (the room runs round the clock)
   closeHour: 24,       // last bookable hour + 1
   maxHoursPerDay: 10,  // the cap: once a date has this many booked hours it closes itself
   minHours: 1,
-  maxHours: 4,         // longest single booking
+  maxHours: 10,        // longest single booking (the whole day's cap, if it is free)
   advanceDays: 7,      // how far ahead the calendar opens
   leadMinutes: 30,     // no booking for a slot starting sooner than this
 
