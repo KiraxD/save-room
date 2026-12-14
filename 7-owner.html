@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAVE ROOM · owner sheet</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Archivo:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <span class="brand-name">SAVE <em>ROOM</em></span>
+    </a>
+    <nav class="nav"><a href="index.html">Site</a><a href="brand.html">Brand</a></nav>
+    <span class="mono">Owner sheet</span>
+  </div>
+</header>
+
+<main class="wrap" style="padding:48px 0 80px">
+  <p class="eyebrow">Private tool <b>·</b> not linked from the site</p>
+  <h1 style="font-size:clamp(2.2rem,4.5vw,3.4rem)">The booking sheet.</h1>
+  <p class="lede">Add the slots you have confirmed. This page writes the file the website reads. Names and numbers stay on this device and never go into that file.</p>
+
+  <div class="tool-grid">
+    <section class="panel">
+      <h3>Add a confirmed booking</h3>
+      <div class="row2">
+        <div class="field"><label for="oDate">Day</label><input id="oDate" type="date"></div>
+        <div class="field"><label for="oStart">Start</label>
+          <select id="oStart" class="plain">
+            <option>11:00</option><option>12:00</option><option>13:00</option><option>14:00</option><option>15:00</option>
+            <option>16:00</option><option>17:00</option><option>18:00</option><option>19:00</option><option>20:00</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="oHours">Hours</label>
+          <select id="oHours" class="plain"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+        </div>
+        <div class="field"><label for="oName">Name</label><input id="oName" type="text" placeholder="Who booked"></div>
+      </div>
+      <div class="field"><label for="oPhone">Mobile</label><input id="oPhone" type="tel" placeholder="Kept on this device only"></div>
+      <p class="form-error" id="oError" role="alert"></p>
+      <button class="btn btn-solid" id="oAdd" type="button">Add to the sheet</button>
+      <p class="hint" style="margin-top:16px">Contacts live in this browser only. Clearing site data clears them, so keep your WhatsApp thread as the record of who paid.</p>
+    </section>
+
+    <section class="panel">
+      <h3>Close a day</h3>
+      <div class="row2">
+        <div class="field"><label for="oClosed">Day off</label><input id="oClosed" type="date"></div>
+        <div class="field" style="display:flex;align-items:flex-end"><button class="btn btn-ghost" id="oClose" type="button">Mark closed</button></div>
+      </div>
+      <p class="hint" id="closedList" style="margin-top:6px">No closed days.</p>
+      <hr style="border:0;border-top:1px solid var(--rule);margin:24px 0">
+      <h3>Publish</h3>
+      <p class="hint">Copy this over <code>schedule.json</code> in the GitHub repo. The site reads it within a minute.</p>
+      <textarea id="oOut" spellcheck="false" readonly></textarea>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn btn-solid btn-sm" id="oCopy" type="button">Copy file</button>
+        <button class="btn btn-ghost btn-sm" id="oDownload" type="button">Download schedule.json</button>
+        <button class="btn btn-ghost btn-sm" id="oReload" type="button">Read live file</button>
+      </div>
+      <p class="ok" id="oStatus" style="margin-top:12px"></p>
+    </section>
+  </div>
+
+  <section style="margin-top:48px">
+    <p class="eyebrow">Confirmed slots</p>
+    <table class="owner-table" id="oTable">
+      <thead><tr><th>Day</th><th>Time</th><th>Hours</th><th>Name</th><th>Mobile</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="hint" id="oEmpty" style="margin-top:14px">Nothing confirmed yet.</p>
+  </section>
+</main>
+
+<style>
+  select.plain {
+    width: 100%; padding: 13px 14px; background: rgba(11,10,9,.5); color: var(--paper);
+    border: 1px solid var(--rule); border-radius: 2px; font-family: var(--sans); font-size: 15px;
+  }
+  select.plain:focus { outline: none; border-color: var(--ember); }
+  code { font-family: var(--mono); font-size: 12px; color: var(--paper); }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'saveroom.ledger.v1';
+  var state = { closedDates: [], bookings: [] };
+  var $ = function (s) { return document.querySelector(s); };
+
+  function load() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+      state.closedDates = Array.isArray(raw.closedDates) ? raw.closedDates : [];
+      state.bookings = Array.isArray(raw.bookings) ? raw.bookings : [];
+    } catch (e) { state.closedDates = []; state.bookings = []; }
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function pretty(iso) {
+    return new Date(iso + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  function hour(t) { return parseInt(String(t).slice(0, 2), 10); }
+  function overlaps(a, b) {
+    if (a.date !== b.date) return false;
+    var a1 = hour(a.start), a2 = a1 + a.hours, b1 = hour(b.start), b2 = b1 + b.hours;
+    return a1 < b2 && b1 < a2;
+  }
+
+  function render() {
+    var tbody = $('#oTable tbody');
+    tbody.innerHTML = '';
+    var rows = state.bookings.slice().sort(function (a, b) {
+      return (a.date + a.start).localeCompare(b.date + b.start);
+    });
+    rows.forEach(function (b, i) {
+      var tr = document.createElement('tr');
+      [pretty(b.date), b.start + ' to ' + pad(hour(b.start) + b.hours) + ':00', b.hours + 'h', b.name || '—', b.phone || '—']
+        .forEach(function (v) { var td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+      var td = document.createElement('td'); td.className = 'act';
+      var btn = document.createElement('button');
+      btn.textContent = 'remove';
+      btn.addEventListener('click', function () {
+        state.bookings.splice(state.bookings.indexOf(b), 1);
+        save(); render();
+      });
+      td.appendChild(btn); tr.appendChild(td);
+      tbody.appendChild(tr);
+    });
+    $('#oEmpty').hidden = rows.length > 0;
+
+    $('#closedList').textContent = state.closedDates.length
+      ? 'Closed: ' + state.closedDates.slice().sort().map(pretty).join(', ')
+      : 'No closed days.';
+
+    var out = {
+      updated: todayISO(),
+      closedDates: state.closedDates.slice().sort(),
+      booked: state.bookings.slice()
+        .sort(function (a, b) { return (a.date + a.start).localeCompare(b.date + b.start); })
+        .map(function (b) { return { date: b.date, start: b.start, hours: b.hours }; })
+    };
+    $('#oOut').value = JSON.stringify(out, null, 2) + '\n';
+  }
+
+  function flash(msg) {
+    var n = $('#oStatus');
+    n.textContent = msg;
+    setTimeout(function () { n.textContent = ''; }, 2600);
+  }
+
+  $('#oAdd').addEventListener('click', function () {
+    var err = $('#oError');
+    var date = $('#oDate').value;
+    var start = $('#oStart').value;
+    var hours = parseInt($('#oHours').value, 10);
+    if (!date) { err.textContent = 'Pick a day.'; return; }
+    if (hour(start) + hours > 21) { err.textContent = 'That runs past 21:00.'; return; }
+    if (state.closedDates.indexOf(date) !== -1) { err.textContent = 'That day is marked closed.'; return; }
+    var candidate = { date: date, start: start, hours: hours };
+    var clash = state.bookings.some(function (b) { return overlaps(candidate, b); });
+    if (clash) { err.textContent = 'Another booking already covers that time.'; return; }
+    err.textContent = '';
+    state.bookings.push({
+      date: date, start: start, hours: hours,
+      name: $('#oName').value.trim(), phone: $('#oPhone').value.trim()
+    });
+    save(); render();
+    $('#oName').value = ''; $('#oPhone').value = '';
+    flash('Added.');
+  });
+
+  $('#oClose').addEventListener('click', function () {
+    var d = $('#oClosed').value;
+    if (!d) return;
+    if (state.closedDates.indexOf(d) === -1) state.closedDates.push(d);
+    save(); render(); flash('Day closed.');
+  });
+
+  $('#oCopy').addEventListener('click', function () {
+    navigator.clipboard.writeText($('#oOut').value).then(function () { flash('Copied. Paste it over schedule.json.'); });
+  });
+
+  $('#oDownload').addEventListener('click', function () {
+    var blob = new Blob([$('#oOut').value], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'schedule.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    flash('Downloaded.');
+  });
+
+  $('#oReload').addEventListener('click', function () {
+    fetch('schedule.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        (d.booked || []).forEach(function (b) {
+          var exists = state.bookings.some(function (x) {
+            return x.date === b.date && x.start === b.start && x.hours === b.hours;
+          });
+          if (!exists) state.bookings.push({ date: b.date, start: b.start, hours: b.hours, name: '', phone: '' });
+        });
+        (d.closedDates || []).forEach(function (c) {
+          if (state.closedDates.indexOf(c) === -1) state.closedDates.push(c);
+        });
+        save(); render(); flash('Read the live file.');
+      })
+      .catch(function () { flash('Could not read schedule.json here.'); });
+  });
+
+  load();
+  $('#oDate').value = todayISO();
+  $('#oClosed').value = todayISO();
+  render();
+})();
+</script>
+</body>
+</html>
